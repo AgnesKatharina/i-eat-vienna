@@ -13,5 +13,15 @@ export function createClient() {
   return createBrowserClient<Database>(supabaseUrl, supabaseAnonKey)
 }
 
-// Keep the old export for backward compatibility
-export const supabase = createClient()
+// Lazy initialization to prevent module load errors
+let _supabase: ReturnType<typeof createClient> | null = null
+
+export function getSupabase() {
+  if (!_supabase) {
+    _supabase = createClient()
+  }
+  return _supabase
+}
+
+// Keep the old export for backward compatibility (lazy getter)
+export const supabase = typeof window !== "undefined" ? createClient() : (null as unknown as ReturnType<typeof createClient>)
