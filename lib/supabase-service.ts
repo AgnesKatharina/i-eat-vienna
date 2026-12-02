@@ -140,6 +140,17 @@ export async function getProductPackaging(productId: number): Promise<PackagingU
   return data
 }
 
+export async function getAllPackagingUnits(): Promise<PackagingUnit[]> {
+  const { data, error } = await supabase.from("packaging_units").select("*")
+
+  if (error) {
+    console.error("Error fetching packaging units:", error)
+    throw error
+  }
+
+  return data || []
+}
+
 // Batch function to load recipes and packaging efficiently
 export async function getBatchRecipesAndPackaging(productIds: number[]): Promise<{
   recipes: Record<number, Recipe[]>
@@ -433,8 +444,7 @@ export async function createPackagingUnit(
     return null
   }
 
-  // Invalidate cache
-  cache.delete(getCacheKey(`product_packaging_${packaging.product_id}`))
+  invalidatePackagingCache(packaging.product_id)
   return data
 }
 
@@ -457,22 +467,31 @@ export async function updatePackagingUnit(
     return null
   }
 
-  // Invalidate cache
-  if (packaging.product_id) {
-    cache.delete(getCacheKey(`product_packaging_${packaging.product_id}`))
-  }
+  invalidatePackagingCache(data?.product_id ?? packaging.product_id)
   return data
 }
 
 export async function deletePackagingUnit(id: number): Promise<boolean> {
-  const { error } = await supabase.from("packaging_units").delete().eq("id", id)
+  const { data, error } = await supabase.from("packaging_units").delete().eq("id", id).select("product_id")
 
   if (error) {
     console.error("Error deleting packaging unit:", error)
     return false
   }
 
+  invalidatePackagingCache(data?.[0]?.product_id)
   return true
+}
+
+function invalidatePackagingCache(productId?: number | null): void {
+  if (productId != null) {
+    cache.delete(getCacheKey(`product_packaging_${productId}`))
+  }
+  for (const key of Array.from(cache.keys())) {
+    if (key.startsWith("batch_recipes_packaging_") || key.startsWith("event_ingredients_")) {
+      cache.delete(key)
+    }
+  }
 }
 
 // Event Functions
