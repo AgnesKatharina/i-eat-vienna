@@ -358,8 +358,7 @@ export async function createRecipe(recipe: Omit<Recipe, "id" | "created_at" | "u
     return null
   }
 
-  // Invalidate cache
-  cache.delete(getCacheKey(`product_recipes_${recipe.product_id}`))
+  invalidateRecipeCache(recipe.product_id)
   return data
 }
 
@@ -382,23 +381,37 @@ export async function updateRecipe(
     return null
   }
 
-  // Invalidate cache
-  if (recipe.product_id) {
-    cache.delete(getCacheKey(`product_recipes_${recipe.product_id}`))
-  }
+  invalidateRecipeCache(data?.product_id ?? recipe.product_id)
   return data
-}
-
-export async function deleteRecipe(id: number): Promise<boolean> {
-  const { error } = await supabase.from("recipes").delete().eq("id", id)
-
-  if (error) {
-    console.error("Error deleting recipe:", error)
-    return false
   }
-
+  
+  function invalidateRecipeCache(productId?: number | null): void {
+  if (productId != null) {
+  cache.delete(getCacheKey(`product_recipes_${productId}`))
+  }
+  for (const key of Array.from(cache.keys())) {
+  if (key.startsWith("batch_recipes_packaging_") || key.startsWith("event_ingredients_")) {
+  cache.delete(key)
+  }
+  }
+  }
+  
+  export async function deleteRecipe(id: number): Promise<boolean> {
+  const { data, error } = await supabase.from("recipes").delete().eq("id", id).select("product_id")
+  
+  if (error) {
+  console.error("Error deleting recipe:", error)
+  return false
+  }
+  
+  if (!data || data.length === 0) {
+  console.error("Recipe was not deleted (no matching row or missing permission):", id)
+  return false
+  }
+  
+  invalidateRecipeCache(data[0].product_id)
   return true
-}
+  }
 
 export async function createPackagingUnit(
   packaging: Omit<PackagingUnit, "id" | "created_at" | "updated_at">,
