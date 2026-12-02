@@ -140,6 +140,17 @@ export async function getProductPackaging(productId: number): Promise<PackagingU
   return data
 }
 
+export async function getAllPackagingUnits(): Promise<PackagingUnit[]> {
+  const { data, error } = await supabase.from("packaging_units").select("*")
+
+  if (error) {
+    console.error("Error fetching packaging units:", error)
+    throw error
+  }
+
+  return data || []
+}
+
 // Batch function to load recipes and packaging efficiently
 export async function getBatchRecipesAndPackaging(productIds: number[]): Promise<{
   recipes: Record<number, Recipe[]>

@@ -11,7 +11,7 @@ import { useToast } from "@/components/ui/use-toast"
 import { Plus, Edit, Trash2, Search } from "lucide-react"
 import {
   getAllProducts,
-  getProductPackaging,
+  getAllPackagingUnits,
   createPackagingUnit,
   updatePackagingUnit,
   deletePackagingUnit,
@@ -44,14 +44,15 @@ export function PackagingManager() {
   async function loadProducts() {
     setLoading(true)
     try {
-      const data = await getAllProducts()
+      const [data, allPackaging] = await Promise.all([getAllProducts(), getAllPackagingUnits()])
       setProducts(data)
 
-      // Load packaging info for each product
       const packagingData: Record<number, PackagingUnit | null> = {}
       for (const product of data) {
-        const packaging = await getProductPackaging(product.id)
-        packagingData[product.id] = packaging
+        packagingData[product.id] = null
+      }
+      for (const pack of allPackaging) {
+        packagingData[pack.product_id] = pack
       }
       setPackagingUnits(packagingData)
     } catch (error) {
