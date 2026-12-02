@@ -10,7 +10,10 @@ export function createClient() {
     throw new Error("Missing Supabase environment variables")
   }
 
-  return createBrowserClient<Database>(supabaseUrl, supabaseAnonKey)
+  return createBrowserClient<Database>(supabaseUrl, supabaseAnonKey, {
+    // The v0 preview embeds the app in an iframe, where SameSite=Lax cookies are blocked
+    cookieOptions: process.env.NODE_ENV !== "production" ? { sameSite: "none", secure: true } : undefined,
+  })
 }
 
 // Keep the old export for backward compatibility
