@@ -460,7 +460,7 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
           <Collapsible
             key={group.key}
             open={isMonthOpen(group.key)}
-            onOpenChange={(open) => setOpenMonths((prev) => ({ ...prev, [group.key]: open }))}
+            onOpenChange={(open: boolean) => setOpenMonths((prev) => ({ ...prev, [group.key]: open }))}
           >
             <CollapsibleTrigger
               disabled={monthFilter !== "all"}
