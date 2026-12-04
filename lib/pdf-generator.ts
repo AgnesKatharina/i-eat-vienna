@@ -322,7 +322,13 @@ export async function generatePdf(
 
   let currentY = 35
   if (eventDetails.notes && eventDetails.notes.trim() !== "") {
-    currentY = drawSpecialInfosSection(doc, eventDetails.notes, currentY)
+    currentY = drawSpecialInfosSection(doc, eventDetails.notes, currentY, () => {
+      currentPageNumber++
+      drawHeader()
+      drawFooter()
+      doc.setTextColor(0, 0, 0)
+      return 35
+    })
   }
 
   // Group products by category - Include ALL categories with selected products

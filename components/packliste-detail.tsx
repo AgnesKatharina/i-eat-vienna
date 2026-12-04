@@ -1119,9 +1119,13 @@ export function PacklisteDetail({ eventId }: PacklisteDetailProps) {
           background-color: #f9f9f9;
         }
         .special-infos-content {
-          font-size: 12px;
-          line-height: 1.5;
-          white-space: pre-wrap;
+          font-size: 11px;
+          line-height: 1.4;
+          column-count: 3;
+          column-gap: 20px;
+        }
+        .special-infos-line {
+          break-inside: avoid;
         }
         .signature-box {
           margin-top: 30px;
@@ -1154,7 +1158,11 @@ export function PacklisteDetail({ eventId }: PacklisteDetailProps) {
         <div class="special-infos-section">
           <div class="special-infos-title">Special Infos</div>
           <div class="special-infos-box">
-            <div class="special-infos-content">${eventDetails.notes.replace(/\n/g, "<br>")}</div>
+            <div class="special-infos-content">${eventDetails.notes
+              .split("\n")
+              .filter((line) => line.trim() !== "")
+              .map((line) => `<div class="special-infos-line">${line}</div>`)
+              .join("")}</div>
           </div>
         </div>
       `
@@ -2340,20 +2348,22 @@ export function PacklisteDetail({ eventId }: PacklisteDetailProps) {
       </Dialog>
 
       <Dialog open={isPrintPreviewOpen} onOpenChange={setIsPrintPreviewOpen}>
-        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Druckvorschau</DialogTitle>
-            <DialogDescription>Vorschau der Packliste vor dem PDF-Export</DialogDescription>
+        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col">
+          <DialogHeader className="flex flex-col gap-3 pr-8 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-1 text-left">
+              <DialogTitle>Druckvorschau</DialogTitle>
+              <DialogDescription>Vorschau der Packliste vor dem PDF-Export</DialogDescription>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setIsPrintPreviewOpen(false)}>
+                Schließen
+              </Button>
+              <Button onClick={handleExportPdf}>PDF exportieren</Button>
+            </div>
           </DialogHeader>
-          <div className="border rounded-lg p-4 bg-white">
+          <div className="min-h-0 flex-1 overflow-y-auto border rounded-lg p-4 bg-white">
             <div dangerouslySetInnerHTML={{ __html: printPreviewContent }} />
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsPrintPreviewOpen(false)}>
-              Schließen
-            </Button>
-            <Button onClick={handleExportPdf}>PDF exportieren</Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
