@@ -26,7 +26,9 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { useToast } from "@/components/ui/use-toast"
 
-import { CalendarIcon, PlusCircle, Pencil, Trash2, Search, X, Copy } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+
+import { CalendarIcon, PlusCircle, Pencil, Trash2, Search, X, Copy, ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 import {
@@ -70,6 +72,8 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
   // Filtering states
   const [nameFilter, setNameFilter] = useState("")
   const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined)
+  const [monthFilter, setMonthFilter] = useState("all")
+  const [openMonths, setOpenMonths] = useState<Record<string, boolean>>({})
 
   const router = useRouter()
   const { toast } = useToast()
@@ -132,6 +136,33 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
       pastEvents: past,
     }
   }, [events, nameFilter, dateFilter])
+
+  const pastMonthGroups = useMemo(() => {
+    const groups: { key: string; label: string; events: Event[] }[] = []
+    for (const event of pastEvents) {
+      const key = event.date!.slice(0, 7)
+      let group = groups[groups.length - 1]
+      if (!group || group.key !== key) {
+        group = {
+          key,
+          label: format(new Date(`${key}-01T00:00:00`), "MMMM yyyy", { locale: de }),
+          events: [],
+        }
+        groups.push(group)
+      }
+      group.events.push(event)
+    }
+    return groups
+  }, [pastEvents])
+
+  const visiblePastGroups =
+    monthFilter === "all" ? pastMonthGroups : pastMonthGroups.filter((group) => group.key === monthFilter)
+
+  const isMonthOpen = (key: string) =>
+    monthFilter !== "all" || (openMonths[key] ?? key === pastMonthGroups[0]?.key)
+
+  const setAllMonthsOpen = (open: boolean) =>
+    setOpenMonths(Object.fromEntries(pastMonthGroups.map((group) => [group.key, open])))
 
   const handleSelectEvent = (eventId: number) => {
     router.push(`/app/packliste/${eventId}`)
@@ -384,6 +415,70 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
             </div>
           )
         })}
+      </div>
+    )
+  }
+
+  const renderPastEvents = () => {
+    if (loading || pastMonthGroups.length === 0) {
+      return renderEventList(pastEvents)
+    }
+
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={monthFilter} onValueChange={setMonthFilter}>
+            <SelectTrigger className="w-[220px]" aria-label="Nach Monat filtern">
+              <SelectValue placeholder="Monat auswählen" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Alle Monate</SelectItem>
+              {pastMonthGroups.map((group) => (
+                <SelectItem key={group.key} value={group.key}>
+                  {group.label} ({group.events.length})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {monthFilter === "all" ? (
+            <div className="ml-auto flex gap-1">
+              <Button variant="ghost" size="sm" onClick={() => setAllMonthsOpen(true)}>
+                Alle aufklappen
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setAllMonthsOpen(false)}>
+                Alle zuklappen
+              </Button>
+            </div>
+          ) : (
+            <Button variant="ghost" size="sm" onClick={() => setMonthFilter("all")}>
+              Alle Monate anzeigen
+            </Button>
+          )}
+        </div>
+
+        {visiblePastGroups.map((group) => (
+          <Collapsible
+            key={group.key}
+            open={isMonthOpen(group.key)}
+            onOpenChange={(open) => setOpenMonths((prev) => ({ ...prev, [group.key]: open }))}
+          >
+            <CollapsibleTrigger
+              disabled={monthFilter !== "all"}
+              className="flex w-full items-center justify-between rounded-lg border bg-muted/50 px-4 py-3 text-left hover:bg-muted disabled:cursor-default"
+            >
+              <span className="font-medium capitalize">{group.label}</span>
+              <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                {group.events.length} {group.events.length === 1 ? "Event" : "Events"}
+                {monthFilter === "all" && (
+                  <ChevronDown
+                    className={cn("h-4 w-4 transition-transform", isMonthOpen(group.key) && "rotate-180")}
+                  />
+                )}
+              </span>
+            </CollapsibleTrigger>
+            <CollapsibleContent>{renderEventList(group.events)}</CollapsibleContent>
+          </Collapsible>
+        ))}
       </div>
     )
   }
@@ -661,7 +756,7 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
 
           <TabsContent value="past">
             {renderFilterBar()}
-            {renderEventList(pastEvents)}
+            {renderPastEvents()}
           </TabsContent>
         </Tabs>
       </CardContent>
