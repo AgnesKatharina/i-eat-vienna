@@ -1119,9 +1119,13 @@ export function PacklisteDetail({ eventId }: PacklisteDetailProps) {
           background-color: #f9f9f9;
         }
         .special-infos-content {
-          font-size: 12px;
-          line-height: 1.5;
-          white-space: pre-wrap;
+          font-size: 11px;
+          line-height: 1.4;
+          column-count: 3;
+          column-gap: 20px;
+        }
+        .special-infos-line {
+          break-inside: avoid;
         }
         .signature-box {
           margin-top: 30px;
@@ -1154,7 +1158,11 @@ export function PacklisteDetail({ eventId }: PacklisteDetailProps) {
         <div class="special-infos-section">
           <div class="special-infos-title">Special Infos</div>
           <div class="special-infos-box">
-            <div class="special-infos-content">${eventDetails.notes.replace(/\n/g, "<br>")}</div>
+            <div class="special-infos-content">${eventDetails.notes
+              .split("\n")
+              .filter((line) => line.trim() !== "")
+              .map((line) => `<div class="special-infos-line">${line}</div>`)
+              .join("")}</div>
           </div>
         </div>
       `

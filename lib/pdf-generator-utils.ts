@@ -1,95 +1,153 @@
 import type jsPDF from "jspdf"
 
+const FONT_SIZE = 9
+const LINE_HEIGHT = 4.5
+const ITEM_GAP = 0.8
+const BOX_PADDING = 4
+const COLUMN_GAP = 6
+const MARGIN_X = 20
+const BOTTOM_LIMIT_OFFSET = 22
+const CONTINUATION_START_Y = 35
+
+type NoteItem = { lines: string[]; checkbox: boolean }
+
+const pickColumnCount = (itemCount: number) => {
+  if (itemCount <= 6) return 1
+  if (itemCount <= 16) return 2
+  return 3
+}
+
+const itemHeight = (item: NoteItem) => item.lines.length * LINE_HEIGHT + ITEM_GAP
+
 /**
- * Draws the Special Infos section in the PDF
- * @param doc - The jsPDF document instance
- * @param notes - The notes/special information text
- * @param currentY - The current Y position in the document
+ * Draws the Special Infos section in the PDF.
+ * Notes are laid out in up to 3 columns and continue onto following pages
+ * instead of being cut off.
+ * @param onNewPage - called after a page is added so the caller can draw its header/footer;
+ *                    returns the Y position where content may start
  * @returns The new Y position after drawing the section
  */
-export const drawSpecialInfosSection = (doc: jsPDF, notes: string, currentY: number): number => {
+export const drawSpecialInfosSection = (
+  doc: jsPDF,
+  notes: string,
+  currentY: number,
+  onNewPage?: () => number,
+): number => {
   if (!notes || notes.trim() === "") return currentY
 
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
+  const bottomLimit = pageHeight - BOTTOM_LIMIT_OFFSET
+  const boxWidth = pageWidth - MARGIN_X * 2
 
-  // Calculate the required height based on content
-  const specialInfosBoxWidth = pageWidth - 40
-  const maxWidth = specialInfosBoxWidth - 20 // Leave more space for checkboxes
+  const rawLines = notes
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
 
-  // Set font for measurement
+  const columnCount = pickColumnCount(rawLines.length)
+  const columnWidth = (boxWidth - BOX_PADDING * 2 - COLUMN_GAP * (columnCount - 1)) / columnCount
+
   doc.setFont("helvetica", "normal")
-  doc.setFontSize(10)
+  doc.setFontSize(FONT_SIZE)
 
-  const noteLines = notes.split("\n").filter((line) => line.trim() !== "")
-  const processedLines: string[] = []
-
-  noteLines.forEach((line) => {
-    const trimmedLine = line.trim()
-    if (trimmedLine.startsWith("CHECKBOX:")) {
-      // This is a checkbox item from the UI
-      const checkboxText = trimmedLine.replace("CHECKBOX:", "").trim()
-      processedLines.push(checkboxText)
-    } else {
-      // Regular text - split if too long
-      const splitLines = doc.splitTextToSize(trimmedLine, maxWidth)
-      processedLines.push(...splitLines)
-    }
+  const items: NoteItem[] = rawLines.map((line) => {
+    const checkbox = line.startsWith("CHECKBOX:")
+    const text = checkbox ? line.replace("CHECKBOX:", "").trim() : line
+    const textWidth = checkbox ? columnWidth - 5 : columnWidth
+    return { lines: doc.splitTextToSize(text, textWidth) as string[], checkbox }
   })
 
-  const lineHeight = 6 // Increased for checkbox spacing
-  const minBoxHeight = 20
-  const padding = 10
-
-  const contentHeight = processedLines.length * lineHeight
-  const specialInfosBoxHeight = Math.max(minBoxHeight, contentHeight + padding)
-
-  // Check if we need a new page for special infos
-  const totalSectionHeight = 25 + specialInfosBoxHeight
-  if (currentY + totalSectionHeight > pageHeight - 60) {
+  const addPage = () => {
     doc.addPage()
-    currentY = 25
+    return onNewPage ? onNewPage() : CONTINUATION_START_Y
   }
 
-  // Special Infos section title
-  doc.setFontSize(12)
-  doc.setFont("helvetica", "bold")
-  doc.text("Special Infos", 20, currentY)
-  doc.line(20, currentY + 2, pageWidth - 20, currentY + 2)
-  currentY += 10
+  const drawTitle = (title: string) => {
+    doc.setFontSize(12)
+    doc.setFont("helvetica", "bold")
+    doc.setTextColor(0, 0, 0)
+    doc.text(title, MARGIN_X, currentY)
+    doc.line(MARGIN_X, currentY + 2, pageWidth - MARGIN_X, currentY + 2)
+    currentY += 7
+  }
 
-  // Draw special infos box border
-  doc.setDrawColor(0, 0, 0)
-  doc.rect(20, currentY, specialInfosBoxWidth, specialInfosBoxHeight)
+  // Only move to a new page if not even the title and a few lines fit
+  if (currentY + 7 + BOX_PADDING * 2 + LINE_HEIGHT * 3 > bottomLimit) {
+    currentY = addPage()
+  }
 
-  doc.setFont("helvetica", "normal")
-  doc.setFontSize(10)
-  doc.setTextColor(0, 0, 0)
+  let remaining = items
+  let isFirstChunk = true
 
-  let textY = currentY + 8
-  const maxTextY = currentY + specialInfosBoxHeight - 5
+  while (remaining.length > 0) {
+    drawTitle(isFirstChunk ? "Special Infos" : "Special Infos (Fortsetzung)")
+    isFirstChunk = false
 
-  noteLines.forEach((line: string) => {
-    if (textY <= maxTextY) {
-      const trimmedLine = line.trim()
-      if (trimmedLine.startsWith("CHECKBOX:")) {
-        // Draw actual checkbox symbol
-        const checkboxText = trimmedLine.replace("CHECKBOX:", "").trim()
+    const boxTop = currentY
+    const maxColumnHeight = bottomLimit - boxTop - BOX_PADDING * 2
+    const totalHeight = remaining.reduce((sum, item) => sum + itemHeight(item), 0)
+    const fitsOnThisPage = totalHeight <= maxColumnHeight * columnCount
 
-        // Draw checkbox square
-        doc.setDrawColor(0, 0, 0)
-        doc.rect(25, textY - 3, 3, 3)
+    // Balance the columns when everything fits, otherwise fill each column to the bottom
+    const targetColumnHeight = fitsOnThisPage
+      ? Math.min(maxColumnHeight, Math.max(totalHeight / columnCount, LINE_HEIGHT))
+      : maxColumnHeight
 
-        // Draw the text next to checkbox
-        doc.text(checkboxText, 30, textY)
-      } else {
-        // Regular text
-        doc.text(trimmedLine, 25, textY)
+    const columns: NoteItem[][] = Array.from({ length: columnCount }, () => [])
+    let columnIndex = 0
+    let columnHeight = 0
+    let consumed = 0
+
+    for (const item of remaining) {
+      const height = itemHeight(item)
+      const exceedsTarget = columnHeight + height > targetColumnHeight + 0.01
+      const exceedsPage = columnHeight + height > maxColumnHeight
+      if (columnHeight > 0 && (fitsOnThisPage ? exceedsTarget : exceedsPage) && columnIndex < columnCount - 1) {
+        columnIndex++
+        columnHeight = 0
       }
-      textY += lineHeight
+      if (columnHeight + height > maxColumnHeight && columnHeight > 0) break
+      columns[columnIndex].push(item)
+      columnHeight += height
+      consumed++
     }
-  })
 
-  currentY += specialInfosBoxHeight + 10
+    const usedHeight = Math.max(
+      ...columns.map((column) => column.reduce((sum, item) => sum + itemHeight(item), 0)),
+    )
+    const boxHeight = usedHeight + BOX_PADDING * 2
+
+    doc.setDrawColor(0, 0, 0)
+    doc.rect(MARGIN_X, boxTop, boxWidth, boxHeight)
+
+    doc.setFont("helvetica", "normal")
+    doc.setFontSize(FONT_SIZE)
+    doc.setTextColor(0, 0, 0)
+
+    columns.forEach((column, index) => {
+      const columnX = MARGIN_X + BOX_PADDING + index * (columnWidth + COLUMN_GAP)
+      let textY = boxTop + BOX_PADDING + LINE_HEIGHT - 1.2
+      column.forEach((item) => {
+        const textX = item.checkbox ? columnX + 5 : columnX
+        if (item.checkbox) {
+          doc.rect(columnX, textY - 2.8, 3, 3)
+        }
+        item.lines.forEach((line) => {
+          doc.text(line, textX, textY)
+          textY += LINE_HEIGHT
+        })
+        textY += ITEM_GAP
+      })
+    })
+
+    remaining = remaining.slice(consumed)
+    currentY = boxTop + boxHeight + 8
+
+    if (remaining.length > 0) {
+      currentY = addPage()
+    }
+  }
+
   return currentY
 }
