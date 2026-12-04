@@ -24,7 +24,7 @@ export function WinterDecorations() {
     <>
       <Snowfall />
       <Snowman />
-      <div className="fixed bottom-0 right-4 z-30 hidden w-80 md:block lg:w-96">
+      <div className="fixed bottom-3 left-40 right-0 z-30 hidden md:block">
         <WinterDogs className="w-full" />
       </div>
     </>
@@ -35,9 +35,9 @@ export function MobileSnowman() {
   const isWinter = useIsWinter()
   if (!isWinter) return null
   return (
-    <div className="mt-12 flex w-full flex-col items-center gap-4 md:hidden">
+    <div className="mt-12 flex w-full flex-col items-center md:hidden">
       <InlineSnowman />
-      <WinterDogs className="w-full max-w-xs" />
+      <WinterDogs compact className="w-full max-w-xs" />
     </div>
   )
 }
