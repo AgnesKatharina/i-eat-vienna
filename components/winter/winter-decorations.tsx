@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react"
 import { Snowfall } from "./snowfall"
-import { Snowman } from "./snowman"
+import { InlineSnowman, Snowman } from "./snowman"
 
 function isWinterSeason() {
   const now = new Date()
@@ -12,8 +12,12 @@ function isWinterSeason() {
 
 const subscribe = () => () => {}
 
+function useIsWinter() {
+  return useSyncExternalStore(subscribe, isWinterSeason, () => false)
+}
+
 export function WinterDecorations() {
-  const isWinter = useSyncExternalStore(subscribe, isWinterSeason, () => false)
+  const isWinter = useIsWinter()
   if (!isWinter) return null
 
   return (
@@ -22,4 +26,10 @@ export function WinterDecorations() {
       <Snowman />
     </>
   )
+}
+
+export function MobileSnowman() {
+  const isWinter = useIsWinter()
+  if (!isWinter) return null
+  return <InlineSnowman />
 }

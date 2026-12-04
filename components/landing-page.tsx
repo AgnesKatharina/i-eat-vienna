@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Image from "next/image"
 import { ClipboardIcon, ShoppingCartIcon, ClipboardListIcon, DatabaseIcon } from "lucide-react"
+import { MobileSnowman } from "@/components/winter/winter-decorations"
 
 export function LandingPage() {
   const router = useRouter()
@@ -32,6 +33,7 @@ export function LandingPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-6xl">
         {/* Packliste Card */}
         <div
+          data-snow-cap
           className="bg-red-100 rounded-xl p-8 flex flex-col items-center text-center cursor-pointer hover:shadow-lg transition-all hover:-translate-y-1"
           onClick={() => handleNavigate("packliste")}
         >
@@ -42,6 +44,7 @@ export function LandingPage() {
 
         {/* Einkaufen Card */}
         <div
+          data-snow-cap
           className="bg-blue-100 rounded-xl p-8 flex flex-col items-center text-center cursor-pointer hover:shadow-lg transition-all hover:-translate-y-1"
           onClick={() => handleNavigate("einkaufen")}
         >
@@ -52,6 +55,7 @@ export function LandingPage() {
 
         {/* Nachbestellung Card */}
         <div
+          data-snow-cap
           className="bg-green-100 rounded-xl p-8 flex flex-col items-center text-center cursor-pointer hover:shadow-lg transition-all hover:-translate-y-1"
           onClick={() => handleNavigate("nachbestellungen")}
         >
@@ -64,6 +68,7 @@ export function LandingPage() {
       {/* Manage Products Card */}
       <div className="mt-8 w-full max-w-6xl">
         <div
+          data-snow-cap
           className="bg-purple-100 rounded-xl p-8 flex flex-col items-center text-center cursor-pointer hover:shadow-lg transition-all hover:-translate-y-1"
           onClick={() => handleNavigate("manage")}
         >
@@ -72,6 +77,8 @@ export function LandingPage() {
           <p className="text-slate-700">Produkte, Rezepte und Verpackungen verwalten</p>
         </div>
       </div>
+
+      <MobileSnowman />
 
       {/* Footer */}
       <div className="mt-16 text-center text-slate-400">
