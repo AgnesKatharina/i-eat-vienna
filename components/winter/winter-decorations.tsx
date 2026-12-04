@@ -7,7 +7,7 @@ import { InlineSnowman, Snowman } from "./snowman"
 function isWinterSeason() {
   const now = new Date()
   const month = now.getMonth()
-  return month === 11 || (month === 0 && now.getDate() <= 6)
+  return month === 11 || month === 0
 }
 
 const subscribe = () => () => {}
