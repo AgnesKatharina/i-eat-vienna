@@ -19,6 +19,8 @@ type Cap = {
   heights: number[]
   maxHeights: number[]
   drips: number[]
+  overhang: number
+  scale: number
 }
 
 type Point = { x: number; y: number }
@@ -64,24 +66,30 @@ function traceSmooth(ctx: CanvasRenderingContext2D, points: Point[]) {
   ctx.lineTo(last.x, last.y)
 }
 
-function createCap(width: number): Cap {
+function createCap(width: number, scale: number): Cap {
   const count = Math.max(8, Math.round(width / BUCKET_WIDTH))
   const seed = Math.random() * 10
   const edgeFactor = (i: number) => Math.min(1, Math.sin((Math.PI * i) / (count - 1)) * 1.8)
   return {
-    heights: Array.from({ length: count }, (_, i) => 1.5 * edgeFactor(i)),
+    heights: Array.from({ length: count }, (_, i) => 1.5 * scale * edgeFactor(i)),
     maxHeights: Array.from(
       { length: count },
-      (_, i) => Math.max(2, 12 + 5 * Math.sin(i * 0.42 + seed) + 3 * Math.sin(i * 0.17 + seed * 2)) * edgeFactor(i),
+      (_, i) =>
+        Math.max(2, 12 + 5 * Math.sin(i * 0.42 + seed) + 3 * Math.sin(i * 0.17 + seed * 2)) * scale * edgeFactor(i),
     ),
-    drips: Array.from({ length: count }, (_, i) => 2 + 5 * Math.max(0, Math.sin(i * 0.8 + seed)) * edgeFactor(i)),
+    drips: Array.from(
+      { length: count },
+      (_, i) => (2 + 5 * Math.max(0, Math.sin(i * 0.8 + seed))) * scale * edgeFactor(i),
+    ),
+    overhang: Math.max(1, CAP_OVERHANG * scale),
+    scale,
   }
 }
 
 function drawCap(ctx: CanvasRenderingContext2D, rect: DOMRect, cap: Cap) {
   const count = cap.heights.length
-  const left = rect.left - CAP_OVERHANG
-  const width = rect.width + CAP_OVERHANG * 2
+  const left = rect.left - cap.overhang
+  const width = rect.width + cap.overhang * 2
   const xAt = (i: number) => left + (i / (count - 1)) * width
 
   const top = cap.heights.map((h, i) => ({ x: xAt(i), y: rect.top - h }))
@@ -155,7 +163,7 @@ export function Snowfall() {
       const expected = Math.max(8, Math.round(rect.width / BUCKET_WIDTH))
       let cap = caps.get(el)
       if (!cap || cap.heights.length !== expected) {
-        cap = createCap(rect.width)
+        cap = createCap(rect.width, Number(el.dataset.snowScale) || 1)
         caps.set(el, cap)
       }
       return cap
@@ -163,11 +171,11 @@ export function Snowfall() {
 
     const deposit = (cap: Cap, rect: DOMRect, x: number) => {
       const count = cap.heights.length
-      const center = Math.round(((x - rect.left + CAP_OVERHANG) / (rect.width + CAP_OVERHANG * 2)) * (count - 1))
+      const center = Math.round(((x - rect.left + cap.overhang) / (rect.width + cap.overhang * 2)) * (count - 1))
       for (let k = -4; k <= 4; k++) {
         const i = center + k
         if (i < 0 || i >= count) continue
-        cap.heights[i] = Math.min(cap.maxHeights[i], cap.heights[i] + 1.2 * Math.exp(-(k * k) / 6))
+        cap.heights[i] = Math.min(cap.maxHeights[i], cap.heights[i] + 1.2 * cap.scale * Math.exp(-(k * k) / 6))
       }
     }
 
@@ -207,7 +215,7 @@ export function Snowfall() {
         for (const { rect, cap } of visible) {
           if (flake.x < rect.left || flake.x > rect.right) continue
           const count = cap.heights.length
-          const i = Math.round(((flake.x - rect.left + CAP_OVERHANG) / (rect.width + CAP_OVERHANG * 2)) * (count - 1))
+          const i = Math.round(((flake.x - rect.left + cap.overhang) / (rect.width + cap.overhang * 2)) * (count - 1))
           const surface = rect.top - (cap.heights[i] ?? 0)
           if (flake.prevY < surface && flake.y >= surface) {
             deposit(cap, rect, flake.x)
