@@ -26,7 +26,9 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { useToast } from "@/components/ui/use-toast"
 
-import { CalendarIcon, PlusCircle, Pencil, Trash2, Search, X, Copy } from "lucide-react"
+const PAST_PAGE_SIZE = 10
+
+import { CalendarIcon, PlusCircle, Pencil, Trash2, Search, X, Copy, ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 import {
@@ -70,6 +72,8 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
   // Filtering states
   const [nameFilter, setNameFilter] = useState("")
   const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined)
+  const [monthFilter, setMonthFilter] = useState("all")
+  const [visiblePastCount, setVisiblePastCount] = useState(PAST_PAGE_SIZE)
 
   const router = useRouter()
   const { toast } = useToast()
@@ -100,7 +104,9 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
       // Date filter
       const dateMatch = !dateFilter || (event.date && isSameDay(new Date(event.date + "T00:00:00"), dateFilter))
 
-      return nameMatch && dateMatch
+      const monthMatch = monthFilter === "all" || event.date?.slice(0, 7) === monthFilter
+
+      return nameMatch && dateMatch && monthMatch
     })
 
     // Split into upcoming and past events
@@ -131,7 +137,37 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
       upcomingEvents: [...upcoming, ...withoutDate],
       pastEvents: past,
     }
-  }, [events, nameFilter, dateFilter])
+  }, [events, nameFilter, dateFilter, monthFilter])
+
+  const monthOptions = useMemo(() => {
+    const keys = new Set<string>()
+    for (const event of events) {
+      if (event.date) keys.add(event.date.slice(0, 7))
+    }
+    return [...keys]
+      .sort((a, b) => b.localeCompare(a))
+      .map((key) => ({
+        key,
+        label: format(new Date(`${key}-01T00:00:00`), "MMMM yyyy", { locale: de }),
+      }))
+  }, [events])
+
+  const monthLabel = monthOptions.find((option) => option.key === monthFilter)?.label
+
+  const changeNameFilter = (value: string) => {
+    setNameFilter(value)
+    setVisiblePastCount(PAST_PAGE_SIZE)
+  }
+
+  const changeDateFilter = (value: Date | undefined) => {
+    setDateFilter(value)
+    setVisiblePastCount(PAST_PAGE_SIZE)
+  }
+
+  const changeMonthFilter = (value: string) => {
+    setMonthFilter(value)
+    setVisiblePastCount(PAST_PAGE_SIZE)
+  }
 
   const handleSelectEvent = (eventId: number) => {
     router.push(`/app/packliste/${eventId}`)
@@ -292,6 +328,8 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
   const clearFilters = () => {
     setNameFilter("")
     setDateFilter(undefined)
+    setMonthFilter("all")
+    setVisiblePastCount(PAST_PAGE_SIZE)
   }
 
   const renderEventList = (eventList: Event[]) => {
@@ -388,6 +426,42 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
     )
   }
 
+  const renderPastEvents = () => {
+    if (loading) {
+      return renderEventList(pastEvents)
+    }
+
+    const shownEvents = pastEvents.slice(0, visiblePastCount)
+    const remaining = pastEvents.length - shownEvents.length
+
+    return (
+      <div className="flex flex-col gap-4">
+        {renderEventList(shownEvents)}
+        {pastEvents.length > 0 && (
+          <div className="flex flex-col items-center gap-2">
+            <p className="text-sm text-muted-foreground">
+              {shownEvents.length} von {pastEvents.length} Events angezeigt
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {remaining > 0 && (
+                <Button variant="outline" onClick={() => setVisiblePastCount((count) => count + PAST_PAGE_SIZE)}>
+                  <ChevronDown className="mr-2 h-4 w-4" />
+                  {Math.min(PAST_PAGE_SIZE, remaining)} weitere anzeigen
+                </Button>
+              )}
+              {visiblePastCount > PAST_PAGE_SIZE && (
+                <Button variant="ghost" onClick={() => setVisiblePastCount(PAST_PAGE_SIZE)}>
+                  <ChevronDown className="mr-2 h-4 w-4 rotate-180" />
+                  Weniger anzeigen
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   const renderFilterBar = () => (
     <div className="flex flex-col space-y-4 mb-4">
       <div className="flex items-center space-x-2">
@@ -396,7 +470,7 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
           <Input
             placeholder="Nach Name oder Typ suchen..."
             value={nameFilter}
-            onChange={(e) => setNameFilter(e.target.value)}
+            onChange={(e) => changeNameFilter(e.target.value)}
             className="pl-8"
           />
           {nameFilter && (
@@ -419,19 +493,42 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="end">
-            <Calendar mode="single" selected={dateFilter} onSelect={setDateFilter} initialFocus locale={de} />
+            <Calendar mode="single" selected={dateFilter} onSelect={changeDateFilter} initialFocus locale={de} />
           </PopoverContent>
         </Popover>
 
-        {(nameFilter || dateFilter) && (
+        <Select value={monthFilter} onValueChange={changeMonthFilter}>
+          <SelectTrigger
+            className={cn("w-[180px] capitalize", monthFilter === "all" && "text-muted-foreground")}
+            aria-label="Nach Monat filtern"
+          >
+            <SelectValue placeholder="Monat Filter" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Alle Monate</SelectItem>
+            {monthOptions.map((option) => (
+              <SelectItem key={option.key} value={option.key} className="capitalize">
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {(nameFilter || dateFilter || monthFilter !== "all") && (
           <Button variant="ghost" size="sm" onClick={clearFilters}>
             Filter zurücksetzen
           </Button>
         )}
       </div>
 
-      {(nameFilter || dateFilter) && (
+      {(nameFilter || dateFilter || monthFilter !== "all") && (
         <div className="flex flex-wrap gap-2">
+          {monthFilter !== "all" && (
+            <Badge variant="secondary" className="flex items-center gap-1 capitalize">
+              Monat: {monthLabel}
+              <X className="h-3 w-3 cursor-pointer" onClick={() => changeMonthFilter("all")} />
+            </Badge>
+          )}
           {nameFilter && (
             <Badge variant="secondary" className="flex items-center gap-1">
               Name: {nameFilter}
@@ -661,7 +758,7 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
 
           <TabsContent value="past">
             {renderFilterBar()}
-            {renderEventList(pastEvents)}
+            {renderPastEvents()}
           </TabsContent>
         </Tabs>
       </CardContent>
