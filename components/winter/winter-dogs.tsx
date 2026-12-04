@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react"
 export type SceneGeometry = {
   dogScale: number
   groundY: number
+  snowmanLeft: number
   snowmanRight: number
   nose: { x: number; y: number }
   peeTarget: { x: number; y: number }
@@ -102,7 +103,8 @@ const ENTER_DELAY_S = 4.8
 const HIP_VB = { x: 54, y: 25 }
 const MOUTH_VB = { x: 8, y: 17.6 }
 const JUMP_PITCH = 28
-const ACTION_LENGTH_S: Record<Action, number> = { sit: 1, steal: 3, pee: 7 }
+const TURN_S = 0.75
+const STEAL_LANDED_S = 1.8
 
 type Point = { x: number; y: number }
 type Angles = { upper: number; lower: number }
@@ -257,7 +259,91 @@ function DogHead({ breed, tongue, carrot }: { breed: Breed; tongue: number; carr
   )
 }
 
+function DogFront({ breed, pose }: { breed: Breed; pose: Pose }) {
+  const step = Math.sin(pose.gait) * pose.stride
+  const headX = 40 + 2.5 * Math.sin(pose.gait * 0.5) * pose.stride
+  const paw = breed.points ?? breed.legs
+  return (
+    <g>
+      <g transform={`rotate(${pose.wag * 0.8} 40 22)`}>
+        <path d="M40 22 Q47 16 49 8" stroke={breed.tail} strokeWidth={breed.bushyTail ? 4 : 2} strokeLinecap="round" fill="none" />
+      </g>
+      <ellipse cx="40" cy="24" rx="11" ry="8" fill={breed.shade} />
+      {breed.saddle && <ellipse cx="40" cy="20.5" rx="9.5" ry="4.5" fill={breed.saddle} />}
+      <path d={`M33.5 29 L33 ${46 - step * 1.2}`} stroke={breed.shade} strokeWidth="4" strokeLinecap="round" />
+      <path d={`M46.5 29 L47 ${46 + step * 1.2}`} stroke={breed.shade} strokeWidth="4" strokeLinecap="round" />
+      <ellipse cx="40" cy="28" rx="8.5" ry="9" fill={breed.chest ?? breed.body} />
+      <path d={`M36.5 32 L36.5 ${46.5 + step * 1.5}`} stroke={breed.legs} strokeWidth="4.4" strokeLinecap="round" />
+      <path d={`M43.5 32 L43.5 ${46.5 - step * 1.5}`} stroke={breed.legs} strokeWidth="4.4" strokeLinecap="round" />
+      <ellipse cx="36.3" cy={47.4 + step * 1.5} rx="2.4" ry="1.3" fill={paw} />
+      <ellipse cx="43.7" cy={47.4 - step * 1.5} rx="2.4" ry="1.3" fill={paw} />
+
+      <g transform={`translate(${headX} 13) rotate(${pose.headTilt * 0.6})`}>
+        {breed.floppyEars ? (
+          <>
+            <path d="M-5.5 -3.5 Q-10 -2 -8.6 4.6 Q-6.6 5.6 -5 1.5 Z" fill={breed.ear} />
+            <path d="M5.5 -3.5 Q10 -2 8.6 4.6 Q6.6 5.6 5 1.5 Z" fill={breed.ear} />
+          </>
+        ) : (
+          <>
+            <path d="M-6.4 -2 L-6.8 -12.5 L-1.6 -4.8 Z" fill={breed.ear} />
+            <path d="M6.4 -2 L6.8 -12.5 L1.6 -4.8 Z" fill={breed.ear} />
+            <path d="M-5.6 -3.4 L-5.9 -9.6 L-3 -5 Z" fill="#b07f6a" opacity="0.55" />
+            <path d="M5.6 -3.4 L5.9 -9.6 L3 -5 Z" fill="#b07f6a" opacity="0.55" />
+          </>
+        )}
+        <ellipse cx="0" cy="0" rx="6.6" ry="6" fill={breed.head} />
+        {breed.cap && <path d="M-6.2 -1.4 Q0 -8.5 6.2 -1.4 Q3 -3 0 1.5 Q-3 -3 -6.2 -1.4 Z" fill={breed.cap} />}
+        <ellipse cx="0" cy="4" rx="3.6" ry="3.4" fill={breed.muzzle} />
+        {breed.points && (
+          <>
+            <ellipse cx="0" cy="5.2" rx="3" ry="1.8" fill={breed.points} />
+            <circle cx="-2.8" cy="-3.2" r="0.8" fill={breed.points} />
+            <circle cx="2.8" cy="-3.2" r="0.8" fill={breed.points} />
+          </>
+        )}
+        <circle cx="-2.6" cy="-1.3" r="1" fill="#1a1410" />
+        <circle cx="2.6" cy="-1.3" r="1" fill="#1a1410" />
+        <circle cx="-2.85" cy="-1.6" r="0.3" fill="#ffffff" />
+        <circle cx="2.35" cy="-1.6" r="0.3" fill="#ffffff" />
+        <ellipse cx="0" cy="2.6" rx="1.6" ry="1.1" fill="#141414" />
+        {pose.carrot ? (
+          <g>
+            <path d="M-1 5.6 L9 6.6 L-1 7.6 Z" fill="#f76707" />
+            <circle cx="-1.2" cy="6.6" r="1.7" fill="#d9480f" />
+          </g>
+        ) : (
+          <path d={`M-1.4 6 h2.8 v${0.6 + 3 * pose.tongue} a1.4 1.4 0 0 1 -2.8 0 Z`} fill="#e8788a" stroke="#c45468" strokeWidth="0.3" />
+        )}
+      </g>
+    </g>
+  )
+}
+
 function DogFigure({ breed, pose }: { breed: Breed; pose: Pose }) {
+  const facing = Math.abs(pose.flip)
+  const sideScale = (pose.flip < 0 ? -1 : 1) * (0.35 + 0.65 * facing)
+  const sideOpacity = clamp01((facing - 0.15) / 0.3)
+  const frontOpacity = clamp01(1 - (facing - 0.15) / 0.5)
+  const frontScale = 0.8 + 0.2 * (1 - facing)
+
+  return (
+    <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="h-full w-full overflow-visible" aria-hidden="true">
+      {frontOpacity > 0 && (
+        <g opacity={frontOpacity} transform={`translate(40 ${GROUND}) scale(${frontScale} 1) translate(-40 ${-GROUND})`}>
+          <DogFront breed={breed} pose={pose} />
+        </g>
+      )}
+      {sideOpacity > 0 && (
+        <g opacity={sideOpacity}>
+          <DogSide breed={breed} pose={pose} flip={sideScale} />
+        </g>
+      )}
+    </svg>
+  )
+}
+
+function DogSide({ breed, pose, flip }: { breed: Breed; pose: Pose; flip: number }) {
   const { gait, bob, sit, crouch } = pose
   let shoulder: Point = { x: 26, y: 24 + bob }
   let hip: Point = { x: 54, y: 25 + bob }
@@ -278,8 +364,8 @@ function DogFigure({ breed, pose }: { breed: Breed; pose: Pose }) {
   const paw = breed.points ?? breed.legs
 
   return (
-    <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="h-full w-full overflow-visible" aria-hidden="true">
-      <g transform={`translate(40 0) scale(${pose.flip} 1) translate(-40 0)`}>
+    <g>
+      <g transform={`translate(40 0) scale(${flip} 1) translate(-40 0)`}>
         <g transform={`rotate(${pose.pitch} ${HIP_VB.x} ${HIP_VB.y})`}>
           <g transform={`rotate(${pose.wag} ${tailBase.x} ${tailBase.y})`}>
             {breed.bushyTail ? (
@@ -332,7 +418,7 @@ function DogFigure({ breed, pose }: { breed: Breed; pose: Pose }) {
           </g>
         </g>
       </g>
-    </svg>
+    </g>
   )
 }
 
@@ -352,10 +438,23 @@ function useClock(running: boolean) {
   return time
 }
 
+function sitLeft(g: SceneGeometry) {
+  return g.snowmanLeft - 64 * g.dogScale
+}
+
+function applyTurn(pose: Pose, elapsed: number) {
+  const u = clamp01(elapsed / TURN_S)
+  if (u <= 0) return
+  pose.flip = Math.cos(Math.PI * easeInOut(u))
+  pose.gait += u * Math.PI * 2
+  pose.stride = Math.max(pose.stride, 0.55 * Math.sin(Math.PI * u))
+  pose.headTilt += 8 * Math.sin(Math.PI * u)
+}
+
 function planStops(action: Action, g: SceneGeometry, baseBottom: number) {
   const k = g.dogScale
-  if (action === "sit") return { stop: g.snowmanRight - 11 * k, peak: null }
-  if (action === "pee") return { stop: g.snowmanRight - 4 * k, peak: null }
+  if (action === "sit") return { stop: sitLeft(g), peak: null }
+  if (action === "pee") return { stop: g.snowmanLeft - 62 * k, peak: null }
   const mouth = rotateAbout(MOUTH_VB, JUMP_PITCH, HIP_VB)
   const peakLeft = g.nose.x - mouth.x * k
   const peakBottom = g.nose.y - (VIEW_H - mouth.y) * k
@@ -433,10 +532,18 @@ export function WinterDog({ geometry, active, onStealNose, onAttention }: Props)
   let peeSpot = 0
   let stealNow = false
 
+  const sitX = sitLeft(geometry)
+  const landX = plan.peak?.land ?? sitX
+  const tauAfterLanding = tau - STEAL_LANDED_S
+  const secondWalk = walkProfile(Math.max(0, tauAfterLanding), Math.max(1, landX - sitX), breed.speed)
+  const actionEnd =
+    breed.action === "sit" ? TURN_S + 1.2 : breed.action === "pee" ? 7.4 : STEAL_LANDED_S + secondWalk.arrival + TURN_S + 1
+
   if (tau >= 0) {
     if (breed.action === "sit") {
-      pose.sit = window01(tau, 0, 0.6)
-      pose.headTilt = 6 * Math.sin(tau * 0.9) * clamp01(tau - 1.5)
+      applyTurn(pose, tau - 0.1)
+      pose.sit = window01(tau, 0.1 + TURN_S, 0.1 + TURN_S + 0.6)
+      pose.headTilt += 6 * Math.sin(tau * 0.9) * clamp01(tau - TURN_S - 1.5)
     }
 
     if (breed.action === "steal" && plan.peak) {
@@ -458,23 +565,34 @@ export function WinterDog({ geometry, active, onStealNose, onAttention }: Props)
       }
       stealNow = u >= 0.5
       pose.carrot = hasCarrot
-      pose.sit = window01(tau, 2.4, 3)
-      pose.headTilt = hasCarrot ? 5 * Math.sin(tau * 3) * clamp01(tau - 3) : 0
+
+      if (tauAfterLanding > 0) {
+        const travelled = walk.travelled + secondWalk.travelled
+        x = landX - secondWalk.travelled
+        pose.stride = clamp01(secondWalk.velocity * 1.4)
+        pose.gait = ((travelled / (STRIDE_VB * k)) % 1) * Math.PI * 2
+        pose.bob = breed.bob * Math.sin(pose.gait * 2) * pose.stride
+        pose.pitch = 1.2 * Math.sin(pose.gait * 2 + 0.6) * pose.stride
+        const tauSettled = tauAfterLanding - secondWalk.arrival
+        applyTurn(pose, tauSettled)
+        pose.sit = window01(tauSettled, TURN_S, TURN_S + 0.6)
+        pose.headTilt += hasCarrot ? 5 * Math.sin(tau * 3) * clamp01(tauSettled - TURN_S - 0.6) : 0
+      }
     }
 
     if (breed.action === "pee") {
-      pose.flip = Math.cos(Math.PI * window01(tau, 0.2, 0.7))
-      pose.lift = window01(tau, 1, 1.4) * (1 - window01(tau, 4, 4.4))
+      pose.lift = window01(tau, 0.35, 0.75) * (1 - window01(tau, 3.4, 3.8))
       pose.pitch = -4 * pose.lift
-      peeStream = clamp01((tau - 1.5) / 0.2) * (1 - clamp01((tau - 3.8) / 0.25))
-      peeSpot = easeOut((tau - 1.6) / 2)
-      const kicking = tau >= 4.6 && tau < 5.6
-      pose.kick = kicking ? rad(40) * Math.max(0, Math.sin((tau - 4.6) * 18)) : 0
-      pose.sit = window01(tau, 6.2, 6.8)
+      peeStream = clamp01((tau - 0.85) / 0.2) * (1 - clamp01((tau - 3.2) / 0.25))
+      peeSpot = easeOut((tau - 0.95) / 2)
+      const kicking = tau >= 4 && tau < 5
+      pose.kick = kicking ? rad(40) * Math.max(0, Math.sin((tau - 4) * 18)) : 0
+      applyTurn(pose, tau - 5.4)
+      pose.sit = window01(tau, 5.4 + TURN_S, 5.4 + TURN_S + 0.6)
     }
   }
 
-  const attending = active && t > walk.arrival - 2 && t < walk.arrival + ACTION_LENGTH_S[breed.action] + 3
+  const attending = active && t > walk.arrival - 2 && t < walk.arrival + actionEnd + 3
 
   useEffect(() => {
     onAttention(attending)

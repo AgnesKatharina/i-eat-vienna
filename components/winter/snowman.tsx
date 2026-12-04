@@ -6,6 +6,7 @@ export const SNOWMAN_VIEW_W = 140
 export const SNOWMAN_VIEW_H = 190
 export const SNOWMAN_GROUND_Y = 181
 export const SNOWMAN_BODY_RIGHT_X = 102
+export const SNOWMAN_BODY_LEFT_X = 38
 
 const VIEW_W = SNOWMAN_VIEW_W
 const VIEW_H = SNOWMAN_VIEW_H

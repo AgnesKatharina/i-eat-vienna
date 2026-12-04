@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { X } from "lucide-react"
 import { Snowfall } from "./snowfall"
 import {
+  SNOWMAN_BODY_LEFT_X,
   SNOWMAN_BODY_RIGHT_X,
   SNOWMAN_GROUND_Y,
   SNOWMAN_VIEW_H,
@@ -14,7 +15,7 @@ import {
 } from "./snowman"
 import { WinterDog, type SceneGeometry } from "./winter-dogs"
 
-const SNOWMAN_LEFT = 16
+const SNOWMAN_LEFT = 80
 const SNOWMAN_W = 144
 const SNOWMAN_H = 192
 
@@ -41,9 +42,10 @@ function buildGeometry(dogScale: number): SceneGeometry {
   return {
     dogScale,
     groundY: snowmanToScene(0, SNOWMAN_GROUND_Y).y,
+    snowmanLeft: snowmanToScene(SNOWMAN_BODY_LEFT_X, 0).x,
     snowmanRight: snowmanToScene(SNOWMAN_BODY_RIGHT_X, 0).x,
     nose: snowmanToScene(nose.x, nose.y),
-    peeTarget: snowmanToScene(SNOWMAN_BODY_RIGHT_X - 1, SNOWMAN_GROUND_Y - 1),
+    peeTarget: snowmanToScene(SNOWMAN_BODY_LEFT_X + 1, SNOWMAN_GROUND_Y - 1),
   }
 }
 
@@ -92,7 +94,7 @@ function WinterScene({ variant }: { variant: "fixed" | "inline" }) {
           : "pointer-events-none relative mt-12 h-48 w-full overflow-hidden md:hidden"
       }
     >
-      <div className="group pointer-events-auto absolute bottom-0 left-4 h-48 w-36">
+      <div className="group pointer-events-auto absolute bottom-0 left-20 h-48 w-36">
         {variant === "fixed" && (
           <button
             type="button"
