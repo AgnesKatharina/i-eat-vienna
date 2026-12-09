@@ -463,31 +463,36 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
   }
 
   const renderFilterBar = () => (
-    <div className="flex flex-col space-y-4 mb-4">
-      <div className="flex items-center space-x-2">
-        <div className="relative flex-grow">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Nach Name oder Typ suchen..."
-            value={nameFilter}
-            onChange={(e) => changeNameFilter(e.target.value)}
-            className="pl-8"
-          />
-          {nameFilter && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="absolute right-0 top-0 h-full"
-              onClick={() => setNameFilter("")}
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+    <div className="mb-4 flex flex-col gap-2">
+      <div className="relative w-full">
+        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder="Nach Name oder Typ suchen..."
+          aria-label="Events suchen"
+          value={nameFilter}
+          onChange={(e) => changeNameFilter(e.target.value)}
+          className="pl-8 pr-9"
+        />
+        {nameFilter && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute right-0 top-0 h-full"
+            onClick={() => setNameFilter("")}
+            aria-label="Suche leeren"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
 
+      <div className="grid grid-cols-2 gap-2">
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" className={cn("w-[180px]", !dateFilter && "text-muted-foreground")}>
+            <Button
+              variant="outline"
+              className={cn("w-full justify-start font-normal", !dateFilter && "text-muted-foreground")}
+            >
               <CalendarIcon className="mr-2 h-4 w-4" />
               {dateFilter ? format(dateFilter, "dd.MM.yyyy", { locale: de }) : "Datum Filter"}
             </Button>
@@ -499,7 +504,7 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
 
         <Select value={monthFilter} onValueChange={changeMonthFilter}>
           <SelectTrigger
-            className={cn("w-[180px] capitalize", monthFilter === "all" && "text-muted-foreground")}
+            className={cn("w-full capitalize", monthFilter === "all" && "text-muted-foreground")}
             aria-label="Nach Monat filtern"
           >
             <SelectValue placeholder="Monat Filter" />
@@ -513,16 +518,10 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
             ))}
           </SelectContent>
         </Select>
-
-        {(nameFilter || dateFilter || monthFilter !== "all") && (
-          <Button variant="ghost" size="sm" onClick={clearFilters}>
-            Filter zurücksetzen
-          </Button>
-        )}
       </div>
 
       {(nameFilter || dateFilter || monthFilter !== "all") && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {monthFilter !== "all" && (
             <Badge variant="secondary" className="flex items-center gap-1 capitalize">
               Monat: {monthLabel}
@@ -541,6 +540,9 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
               <X className="h-3 w-3 cursor-pointer" onClick={() => setDateFilter(undefined)} />
             </Badge>
           )}
+          <Button variant="ghost" size="sm" className="ml-auto h-7 px-2 text-xs" onClick={clearFilters}>
+            Filter zurücksetzen
+          </Button>
         </div>
       )}
     </div>
@@ -565,7 +567,8 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
               )}
             </TabsTrigger>
             <TabsTrigger value="past">
-              Abgeschlossen
+              <span className="sm:hidden">Fertig</span>
+              <span className="hidden sm:inline">Abgeschlossen</span>
               {pastEvents.length > 0 && (
                 <Badge variant="secondary" className="ml-2">
                   {pastEvents.length}
