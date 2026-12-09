@@ -565,7 +565,8 @@ export function EventSelector({ onEventSelect, mode }: EventSelectorProps) {
               )}
             </TabsTrigger>
             <TabsTrigger value="past">
-              Abgeschlossen
+              <span className="sm:hidden">Fertig</span>
+              <span className="hidden sm:inline">Abgeschlossen</span>
               {pastEvents.length > 0 && (
                 <Badge variant="secondary" className="ml-2">
                   {pastEvents.length}
